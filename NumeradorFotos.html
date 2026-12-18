@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt">
 
@@ -19,18 +20,6 @@
     <br><br>
 
     <section id="nav">
-
-        <p>REFERÊNCIA:
-            <input id="a" type="text" placeholder="Foto">
-        </p>
-
-        <p>NÚMERO INICIAL:
-            <input id="s" type="number" value="1">
-        </p>
-
-        <p>QUANT. DÍGITOS:
-            <input id="d" type="number" value="3">
-        </p>
 
         <p>TAMANHO:
             <input id="z" type="number" value="48">
@@ -62,18 +51,10 @@
     <script>
         async function go() {
 
-            const files = [...f.files];
+            const files = [...document.getElementById("f").files];
 
             if (files.length === 0) {
                 alert("Escolha pelo menos uma fotografia.");
-                return;
-            }
-
-            const referencia = a.value.trim();
-
-            if (referencia === "") {
-                alert("Introduza uma referência.");
-                a.focus();
                 return;
             }
 
@@ -82,20 +63,34 @@
             const cv = document.getElementById("cv");
             const ctx = cv.getContext("2d");
 
-            let numero = parseInt(s.value);
-            const digitos = parseInt(d.value);
-            const tamanho = parseInt(z.value);
-            const cor = c.value;
-            const posicao = p.value;
+            const tamanho = parseInt(document.getElementById("z").value);
+            const cor = document.getElementById("c").value;
+            const posicao = document.getElementById("p").value;
 
             for (const file of files) {
+
+                // Obter o número através do nome da imagem
+                const nome = file.name.replace(/\.[^/.]+$/, "");
+
+                const resultado = nome.match(/^m(\d+)$/i);
+
+                if (!resultado) {
+                    console.warn("Ficheiro ignorado:", file.name);
+                    continue;
+                }
+
+                const numero = parseInt(resultado[1], 10);
+
+                // Criar referência M001, M022, M125...
+                const referencia = "M" + String(numero).padStart(3, "0");
 
                 const img = new Image();
 
                 const url = URL.createObjectURL(file);
 
-                await new Promise(resolve => {
+                await new Promise((resolve, reject) => {
                     img.onload = resolve;
+                    img.onerror = reject;
                     img.src = url;
                 });
 
@@ -103,7 +98,6 @@
                 cv.height = img.height;
 
                 ctx.clearRect(0, 0, cv.width, cv.height);
-
                 ctx.drawImage(img, 0, 0);
 
                 ctx.font = `bold ${tamanho}px Arial`;
@@ -111,31 +105,30 @@
                 ctx.strokeStyle = "black";
                 ctx.lineWidth = 4;
 
-                const texto = referencia + String(numero).padStart(digitos, "0");
+                const largura = ctx.measureText(referencia).width;
 
-                const largura = ctx.measureText(texto).width;
+                const x = cv.width - largura - 20;
 
-                let x;
                 let y;
 
                 if (posicao === "Cima") {
-
-                    x = cv.width - largura - 20;
                     y = tamanho + 20;
-
                 } else {
-                    x = cv.width - largura - 20;
                     y = cv.height - 20;
                 }
-                ctx.strokeText(texto, x, y);
-                ctx.fillText(texto, x, y);
+
+                ctx.strokeText(referencia, x, y);
+                ctx.fillText(referencia, x, y);
+
                 const blob = await new Promise(resolve =>
                     cv.toBlob(resolve, "image/jpeg", 0.95)
                 );
+
                 zip.file(file.name, blob);
+
                 URL.revokeObjectURL(url);
-                numero++;
             }
+
             const ficheiroZip = await zip.generateAsync({
                 type: "blob"
             });
@@ -151,5 +144,4 @@
     </script>
 
 </body>
-
 </html>
